@@ -95,7 +95,7 @@
 .form-row { display: grid; gap: var(--space-4); grid-template-columns: 1fr; }
 
 /* ---------- Badges ---------- */
-.badge { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0.2rem 0.65rem; font-size: var(--fs-meta); font-weight: var(--fw-semibold); line-height: 1.4; border-radius: var(--radius-pill); background: var(--color-surface-alt); color: var(--color-primary-dark); white-space: nowrap; }
+.badge { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0.2rem 0.65rem; font-size: var(--fs-meta); font-weight: var(--fw-semibold); line-height: 1.4; border-radius: var(--radius-control); background: var(--color-surface-alt); color: var(--color-primary-dark); white-space: nowrap; }
 .badge--primary { background: var(--color-primary); color: var(--color-text-on-primary); }
 .badge--success { background: var(--color-success-bg); color: var(--color-success); }
 .badge--warning { background: var(--color-warning-bg); color: color-mix(in srgb, var(--color-warning) 55%, black); }

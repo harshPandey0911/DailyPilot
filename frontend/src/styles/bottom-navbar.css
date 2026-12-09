@@ -1,0 +1,30 @@
+/* Floating bottom navigation (below 992px; desktop uses the sidebar). Geometry mirrors BottomNavbar.jsx. */
+.bnav {
+  position: fixed; z-index: var(--z-header);
+  left: 50%; transform: translateX(-50%);
+  width: min(calc(100% - 1.5rem), 26rem); height: 81px; /* 17 lift + 64 bar */
+  bottom: calc(0.75rem + env(safe-area-inset-bottom));
+}
+.bnav__shape { position: absolute; inset: 0 auto auto 0; overflow: visible; fill: var(--color-surface); filter: drop-shadow(0 8px 18px rgb(17 23 19 / 0.12)) drop-shadow(0 1px 3px rgb(17 23 19 / 0.07)); }
+
+/* green circle: 50px, centre 9px below the top edge of the bar */
+.bnav__mover { position: absolute; top: 1px; left: 0; width: 0; pointer-events: none; }
+.bnav__bubble {
+  position: absolute; left: -25px; width: 50px; height: 50px; border-radius: 50%;
+  background: linear-gradient(165deg, var(--color-primary) 10%, color-mix(in srgb, var(--color-primary-active) 70%, var(--color-primary-dark)));
+  box-shadow: 0 8px 18px color-mix(in srgb, var(--color-primary-active) 50%, transparent), 0 2px 5px rgb(17 23 19 / 0.14);
+
+}
+
+.bnav__items { position: absolute; inset: 17px 24px 0; display: flex; }
+.bnav__item { position: relative; flex: 1; min-width: 0; height: 64px; display: grid; place-items: center; color: color-mix(in srgb, var(--color-text) 82%, var(--color-primary-dark)); -webkit-tap-highlight-color: transparent; }
+.bnav__item:focus-visible { outline-offset: -8px; }
+.bnav__icon { display: grid; place-items: center; transition: transform 380ms cubic-bezier(0.34, 1.4, 0.64, 1); }
+.bnav__icon svg { transition: transform var(--duration-fast) var(--ease); }
+/* icon centre moves from the bar's middle (32px) up to the circle centre (9px) */
+.bnav__item[aria-current="page"] { color: var(--color-text); }
+.bnav__item[aria-current="page"] .bnav__icon { transform: translateY(-23px) scale(1.05); transition: transform 280ms cubic-bezier(0.34, 1.4, 0.64, 1) 380ms; }
+@media (hover: hover) { .bnav__item:not([aria-current]):hover svg { transform: translateY(-2px) scale(1.08); } }
+.bnav__item:active svg { transform: scale(0.86); }
+
+@media (min-width: 992px) { .bnav { display: none; } }

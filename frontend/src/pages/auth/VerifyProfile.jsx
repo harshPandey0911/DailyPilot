@@ -2,7 +2,8 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import logo from "../../assets/DailyPilot Logo.png";
 import { AtIcon, CalendarIcon, HourglassIcon, MailIcon, PhoneIcon, RulerIcon, ScaleIcon, TargetIcon, UserIcon } from "../../components/forms/Icons.jsx";
-import { clearDraft, loadDraft } from "../../services/profileDraft.js";
+import { clearDraft, getDraftPassword, loadDraft } from "../../services/profileDraft.js";
+import { clientId } from "../../services/dashboardService.js";
 import { signup } from "../../services/authService.js";
 import { generateRealisticPortrait, getPortraitStatus } from "../../services/avatarService.js";
 
@@ -47,7 +48,8 @@ export default function VerifyProfile() {
     return () => ac.abort();
   }, []);
 
-  if (!draft) return <Navigate to="/signup" replace />;
+  // a reload clears the in-memory password, so the user re-enters it on the form
+  if (!draft || !getDraftPassword()) return <Navigate to="/signup" replace />;
 
   const age = draft.dob ? ageFromDob(draft.dob) : Number(draft.age);
   const heightCm = Number(draft.height);
@@ -102,6 +104,8 @@ export default function VerifyProfile() {
         heightCm,
         gender: draft.gender,
         focusArea: draft.area || "fitness",
+        clientId: clientId(),
+        password: getDraftPassword(),
       });
       clearDraft();
       navigate("/home");

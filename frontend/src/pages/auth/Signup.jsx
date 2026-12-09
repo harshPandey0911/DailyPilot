@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { TextField } from "../../components/forms/TextField.jsx";
+import { PasswordField, TextField } from "../../components/forms/TextField.jsx";
 import {
   AtIcon, BackIcon, CalendarIcon, HourglassIcon, LockIcon, MailIcon, PhoneIcon, RulerIcon, ScaleIcon, UserIcon,
 } from "../../components/forms/Icons.jsx";
 import SocialAuth from "../../components/auth/SocialAuth.jsx";
 import { getHeightHelperUrl } from "../../services/authService.js";
-import { loadDraft, saveDraft } from "../../services/profileDraft.js";
+import { getDraftPassword, loadDraft, saveDraft, setDraftPassword } from "../../services/profileDraft.js";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_RE = /^\+?[0-9\s-]{10,15}$/;
@@ -42,6 +42,9 @@ function validate(v) {
   if (!USERNAME_RE.test(v.username) || /^\.|\.$/.test(v.username)) e.username = "3–30 characters: letters, numbers, . or _";
   if (!PHONE_RE.test(v.phone.trim())) e.phone = "Enter a valid mobile number";
   if (v.email.trim() && !EMAIL_RE.test(v.email.trim())) e.email = "Enter a valid email address";
+  if (v.password.length < 8) e.password = "Use at least 8 characters";
+  else if (v.password.length > 128) e.password = "Use at most 128 characters";
+  if (v.confirm !== v.password) e.confirm = "Passwords don't match";
   if (v.area !== "fitness") { e.area = "Choose what you want to focus on"; return e; }
 
   if (v.dob) {
@@ -81,6 +84,8 @@ export default function Signup() {
     e.preventDefault();
     const v = Object.fromEntries(new FormData(e.currentTarget));
     v.area = v.area ?? "";
+    v.password = v.password ?? "";
+    v.confirm = v.confirm ?? "";
     v.gender = v.gender ?? "";
     v.weight = v.weight ?? "";
     v.height = v.height ?? "";
@@ -94,7 +99,9 @@ export default function Signup() {
       return (el.focus ? el : el[0]).focus();
     }
 
-    saveDraft({ ...v, name: v.name.trim(), phone: v.phone.trim(), email: v.email.trim() });
+    const { password, confirm, ...profile } = v;
+    setDraftPassword(password);
+    saveDraft({ ...profile, name: v.name.trim(), phone: v.phone.trim(), email: v.email.trim() });
     navigate("/verify-profile");
   }
 
@@ -116,6 +123,8 @@ export default function Signup() {
         />
         <TextField id="phone" defaultValue={draft.phone} label="Mobile number" icon={<PhoneIcon />} type="tel" autoComplete="tel" inputMode="tel" placeholder="+91 98765 43210" error={errors.phone} />
         <TextField id="email" defaultValue={draft.email} label="Email address (optional)" icon={<MailIcon />} type="email" autoComplete="email" inputMode="email" placeholder="you@example.com" error={errors.email} />
+        <PasswordField id="password" defaultValue={getDraftPassword()} label="Password" icon={<LockIcon />} autoComplete="new-password" placeholder="At least 8 characters" error={errors.password} />
+        <PasswordField id="confirm" defaultValue={getDraftPassword()} label="Confirm password" icon={<LockIcon />} autoComplete="new-password" placeholder="Re-enter password" error={errors.confirm} />
 
         <fieldset className="field-group">
           <legend className="field__label">What do you want to focus on?</legend>

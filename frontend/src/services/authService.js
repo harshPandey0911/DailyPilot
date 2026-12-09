@@ -1,6 +1,4 @@
-// Auth API client. Endpoints are assumptions until the backend auth routes exist:
-//   POST {VITE_API_URL}/api/auth/login   { email, password }
-//   POST {VITE_API_URL}/api/auth/signup  { name, email, phone, password }
+// Auth API client: POST /api/auth/signup and /api/auth/login, both answer { token, user }.
 const BASE = import.meta.env.VITE_API_URL ?? "";
 
 async function post(path, body) {
@@ -19,8 +17,24 @@ async function post(path, body) {
   return data;
 }
 
-export const login = (credentials) => post("/api/auth/login", credentials);
-export const signup = (details) => post("/api/auth/signup", details);
+/** Keeps the session and points the dashboard at this account's data. */
+function startSession({ token, user }) {
+  localStorage.setItem("dp_token", token);
+  localStorage.setItem("dp_name", user.name);
+  if (user.gender) localStorage.setItem("dp_gender", user.gender);
+  if (user.clientId) localStorage.setItem("dp_client_id", user.clientId);
+}
+
+export async function login(credentials) {
+  const data = await post("/api/auth/login", credentials);
+  startSession(data);
+  return data;
+}
+export async function signup(details) {
+  const data = await post("/api/auth/signup", details);
+  startSession(data);
+  return data;
+}
 
 // Admin-configured "measure your height" app link. Falls back to VITE_HEIGHT_APP_URL.
 // Backend (assumed): GET /api/settings/height-helper → { url }

@@ -42,6 +42,17 @@
   --color-danger-hover: color-mix(in srgb, var(--color-danger) 88%, black);
   --color-overlay: color-mix(in srgb, var(--color-surface-dark) 55%, transparent);
 
+  /* Dashboard accents */
+  --color-hero-from: #e3f77c;
+  --color-hero-to: #d1f245;
+  --color-hero-ring: #68a30d;
+  --color-steps: #f97316;
+  --color-steps-bg: #fff5ec;
+  --color-water: #0ea5e9;
+  --color-water-bg: #eef8fe;
+  --color-sleep: #8b5cf6;
+  --color-sleep-bg: #f4f0ff;
+
   /* Typography */
   --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-heading: "Figtree", var(--font-sans);
@@ -80,10 +91,11 @@
   --card-pad: clamp(1rem, 0.8rem + 1vw, 1.75rem);
 
   /* Radius */
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 24px;
+  /* cards, panels and chips share the login/signup control sharpness */
+  --radius-sm: var(--radius-control);
+  --radius-md: var(--radius-control);
+  --radius-lg: var(--radius-control);
+  --radius-xl: var(--radius-control);
   --radius-pill: 999px;
   --radius-control: 4px; /* buttons, inputs, tabs, pagination */
 

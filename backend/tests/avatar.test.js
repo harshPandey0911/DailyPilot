@@ -150,7 +150,7 @@ test("Express app health, avatar status, and /api/avatar/portrait validation & 5
   try {
     const health = await fetch(`${base}/api/health`);
     assert.equal(health.status, 200);
-    assert.deepEqual(await health.json(), { ok: true, service: "dailypilot-backend" });
+    assert.deepEqual(await health.json(), { ok: true, service: "dailypilot-backend", db: "disconnected" });
 
     const status = await fetch(`${base}/api/avatar/status`);
     assert.equal(status.status, 200);

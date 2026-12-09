@@ -13,6 +13,12 @@ export function loadDraft() {
   }
 }
 
+// The password lives only in memory (never in storage) and is lost on page reload.
+let password = "";
+export const setDraftPassword = (p) => { password = p; };
+export const getDraftPassword = () => password;
+
 export function clearDraft() {
   sessionStorage.removeItem(KEY);
+  password = "";
 }
