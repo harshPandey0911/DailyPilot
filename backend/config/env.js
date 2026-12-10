@@ -11,6 +11,7 @@ export function getEnv() {
     googleClientId: (process.env.GOOGLE_CLIENT_ID || "").trim(),
     geminiTextModel: (process.env.GEMINI_TEXT_MODEL || "gemini-2.5-flash").trim(),
     geminiImageModel: (process.env.GEMINI_IMAGE_MODEL || "gemini-2.5-flash-image").trim(),
+    usdaApiKey: (process.env.USDA_API_KEY || "").trim() || "DEMO_KEY",
     sdWebuiUrl: (process.env.SD_WEBUI_URL || "").trim().replace(/\/+$/, ""),
   };
 }
