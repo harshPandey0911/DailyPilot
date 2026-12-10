@@ -10,6 +10,7 @@
     "test": "node --test tests/*.test.js"
   },
   "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
     "express": "^4.19.2",
     "google-auth-library": "^11.4.0",
     "mongoose": "^9.13.2"

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, Flame, Image as ImageIcon, PenLine, RefreshCw, ScanLine, X } from "lucide-react";
-import { addFood, getFoodStatus, scanFood } from "../services/dashboardService.js";
+import { addFood, getFoodStatus, lookupBarcode, scanFood, searchFood } from "../services/dashboardService.js";
 
 const MEALS = ["Breakfast", "Lunch", "Snack", "Dinner"];
 /** Which meal this is, going by the time of day. */
@@ -59,6 +59,7 @@ export default function FoodScanner() {
   const [enabled, setEnabled] = useState(true);
   const [photo, setPhoto] = useState("");
   const [result, setResult] = useState(null);
+  const [grams, setGrams] = useState("");
   const [meal, setMeal] = useState(mealByTime);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -82,20 +83,33 @@ export default function FoodScanner() {
     return () => { cancelled = true; stream?.getTracks().forEach((t) => t.stop()); };
   }, [stage, facing]);
 
-  const analyze = useCallback(async (image) => {
-    setPhoto(image);
+  const show = useCallback(async (task) => {
     setStage("scanning");
     setError("");
     try {
-      const r = await scanFood(image);
+      const r = await task();
       setResult(r);
-      setStage("result");
+      setGrams(r.grams ? String(r.grams) : "");
     } catch (err) {
       setError(err.message);
       setResult(null);
-      setStage("result");
     }
+    setStage("result");
   }, []);
+
+  const analyze = useCallback((image) => {
+    setPhoto(image);
+    show(() => scanFood(image));
+  }, [show]);
+
+  /** Name or barcode lookup: no photo involved. */
+  function lookup(e, fn) {
+    e.preventDefault();
+    const value = new FormData(e.currentTarget).get("q").trim();
+    if (!value) return;
+    setPhoto("");
+    show(() => fn(value));
+  }
 
   function capture() {
     const v = videoRef.current;
@@ -138,7 +152,12 @@ export default function FoodScanner() {
     return navigate("/home");
   }
 
-  const t = result?.total;
+  // The free scanner sends values per 100 g, so they follow the portion the user enters.
+  const portion = (n) => Math.round(((n * (Number(grams) || 0)) / 100) * 10) / 10;
+  const per = result?.per100g;
+  const t = per
+    ? { kcal: Math.round(portion(per.calories)), protein: portion(per.protein), carbs: portion(per.carbs), fat: portion(per.fat) }
+    : result?.total;
   const prefill = result?.isFood ? { title: result.dish, kcal: t.kcal, protein: t.protein, carbs: t.carbs, fat: t.fat } : { title: "", kcal: "", protein: "", carbs: "", fat: "" };
   const title = stage === "result" && result?.isFood ? "Food Details" : stage === "manual" ? "Add Food" : "Food Scanner";
 
@@ -167,6 +186,14 @@ export default function FoodScanner() {
             </div>
             <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden onChange={pickFile} />
             <p className="text-caption scan__hint">Point at your meal and tap the button. Photos are only sent when you scan.</p>
+            <form className="scan__search" onSubmit={(e) => lookup(e, searchFood)}>
+              <input className="input" name="q" placeholder="Or type a food name" aria-label="Food name" />
+              <button className="btn btn--outline">Search</button>
+            </form>
+            <form className="scan__search" onSubmit={(e) => lookup(e, lookupBarcode)}>
+              <input className="input" name="q" placeholder="Packaged food? Enter barcode" aria-label="Barcode" inputMode="numeric" />
+              <button className="btn btn--outline">Find</button>
+            </form>
             <button type="button" className="btn btn--outline btn--block" onClick={() => { setResult(null); setStage("manual"); }}><PenLine size={18} aria-hidden="true" /> Add food manually</button>
           </div>
         </>
@@ -174,37 +201,58 @@ export default function FoodScanner() {
 
       {stage === "scanning" && (
         <>
-          <div className="scan__view"><img className="scan__photo" src={photo} alt="Your meal" /><div className="scan__beam" aria-hidden="true" /></div>
-          <div className="scan__sheet scan__sheet--center"><span className="spinner" role="status" aria-label="Scanning" /><p className="fw-semibold">Scanning your meal…</p></div>
+          {photo && <div className="scan__view"><img className="scan__photo" src={photo} alt="Your meal" /><div className="scan__beam" aria-hidden="true" /></div>}
+          <div className="scan__sheet scan__sheet--center"><span className="spinner" role="status" aria-label="Scanning" /><p className="fw-semibold">{photo ? "Scanning your meal…" : "Looking it up…"}</p></div>
         </>
       )}
 
       {stage === "result" && (
         <>
-          <div className="scan__view">
-            <img className="scan__photo" src={photo} alt="Your meal" />
-            {result?.isFood && result.items.map((it, i) => (
-              <span key={i} className="scan__chip" style={{ left: `${it.x}%`, top: `${it.y}%` }}>
-                <span aria-hidden="true">{it.emoji || "🍽️"}</span><span><strong>{it.name}</strong><small>{Math.round(it.kcal)} kcal</small></span>
-              </span>
-            ))}
-          </div>
+          {photo && (
+            <div className="scan__view">
+              <img className="scan__photo" src={photo} alt="Your meal" />
+              {result?.isFood && result.items.map((it, i) => (
+                <span key={i} className="scan__chip" style={{ left: `${it.x}%`, top: `${it.y}%` }}>
+                  <span aria-hidden="true">{it.emoji || "🍽️"}</span><span><strong>{it.name}</strong><small>{Math.round(per ? t.kcal : it.kcal)} kcal</small></span>
+                </span>
+              ))}
+            </div>
+          )}
           <div className="scan__sheet stack">
             {error && <div className="alert alert--danger" role="alert"><p>{error}</p></div>}
             {!error && !result?.isFood && <div className="alert alert--warning" role="status"><p>We couldn&apos;t find food in that photo. Try again, or add it manually.</p></div>}
             {result?.isFood && (
               <>
                 <h2 className="scan__dish">{result.dish}</h2>
-                <p className="scan__total"><span>Total {t.kcal} kcal</span><Flame size={18} aria-hidden="true" /></p>
-                <dl className="scan__macros">
-                  <div><dt>Carbs</dt><dd>{t.carbs}<small>g</small></dd></div>
-                  <div><dt>Fat</dt><dd>{t.fat}<small>g</small></dd></div>
-                  <div><dt>Protein</dt><dd>{t.protein}<small>g</small></dd></div>
-                </dl>
-                <div>
-                  <p className="field__label">Healthy Score · {result.healthScore}/100</p>
-                  <div className="scan__score" role="img" aria-label={`Healthy score ${result.healthScore} out of 100`}><span style={{ left: `${result.healthScore}%` }} /></div>
+                {result.confidence !== undefined && (
+                  <p className="text-caption">{result.confidence}% match{result.confidence < 50 && " · not sure, please check the name"}</p>
+                )}
+                <div className="scan__cards">
+                  <div className="scan__card scan__card--calories"><strong>{t.kcal} kcal</strong><span>Estimated Calories</span></div>
+                  <div className="scan__card"><strong>{t.protein}g</strong><span>Protein</span></div>
+                  <div className="scan__card"><strong>{t.carbs}g</strong><span>Carbohydrates</span></div>
+                  <div className="scan__card"><strong>{t.fat}g</strong><span>Fat</span></div>
                 </div>
+                {per && (
+                  <label className="field">
+                    <span className="field__label">Portion (grams)</span>
+                    <input className="input" type="number" min="1" max="1500" inputMode="numeric" value={grams} onChange={(e) => setGrams(e.target.value)} />
+                  </label>
+                )}
+                {result.guesses?.length > 0 && (
+                  <div className="scan__guesses">
+                    <span className="text-caption">Wrong food? Try:</span>
+                    {result.guesses.map((name) => (
+                      <button key={name} type="button" className="btn btn--outline btn--sm" onClick={() => show(() => searchFood(name))}>{name}</button>
+                    ))}
+                  </div>
+                )}
+                {result.healthScore !== undefined && (
+                  <div>
+                    <p className="field__label">Healthy Score · {result.healthScore}/100</p>
+                    <div className="scan__score" role="img" aria-label={`Healthy score ${result.healthScore} out of 100`}><span style={{ left: `${result.healthScore}%` }} /></div>
+                  </div>
+                )}
                 <div className="field"><span className="field__label">Add to</span><MealPicker value={meal} onChange={setMeal} /></div>
                 <div className="scan__actions">
                   <button type="button" className="btn btn--outline" onClick={() => setStage("manual")}>Update Details</button>

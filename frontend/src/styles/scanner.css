@@ -40,3 +40,15 @@
 .scan__actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
 .scan__meals { grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr)); }
 .scan .chips { display: grid; gap: var(--space-2); }
+
+/* Nutrition cards */
+.scan__cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.scan__card { background: #303030; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.scan__card strong { font-size: 1.2rem; color: #f2f2f2; }
+.scan__card span { font-size: 0.75rem; color: #e5e5e5; }
+.scan__card--calories strong { color: #22c55e; }
+.scan__search { display: flex; gap: 8px; margin-bottom: 8px; }
+.scan__search .input { flex: 1; min-width: 0; }
+.scan__guesses { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.scan__guesses button { text-transform: capitalize; }
+.scan__dish { text-transform: capitalize; }
