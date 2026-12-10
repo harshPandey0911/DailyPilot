@@ -1,4 +1,11 @@
-// "or continue with" row. Buttons are UI-only until OAuth is wired on the backend.
+import { useCallback, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import GoogleButton from "./GoogleButton.jsx";
+import { googleSignIn } from "../../services/authService.js";
+
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+
+// "or continue with" row. Google works when VITE_GOOGLE_CLIENT_ID is set; Apple and Microsoft are not connected yet.
 const providers = [
   {
     name: "Google",
@@ -33,16 +40,35 @@ const providers = [
 ];
 
 export default function SocialAuth() {
+  const navigate = useNavigate();
+  const [error, setError] = useState("");
+
+  const onGoogle = useCallback(async (credential) => {
+    setError("");
+    try {
+      const r = await googleSignIn(credential);
+      if (r.needsProfile) navigate("/signup", { state: { google: { credential, ...r.profile } } });
+      else navigate("/home");
+    } catch (err) {
+      setError(err.message);
+    }
+  }, [navigate]);
+
   return (
     <>
       <div className="auth-divider" role="separator"><span>or continue with</span></div>
       <div className="auth-social">
-        {providers.map(({ name, icon }) => (
-          <button key={name} type="button" className="btn btn--outline" aria-label={`Continue with ${name}`}>
-            {icon}
-          </button>
-        ))}
+        {providers.map(({ name, icon }) =>
+          name === "Google" && GOOGLE_CLIENT_ID ? (
+            <GoogleButton key={name} clientId={GOOGLE_CLIENT_ID} onCredential={onGoogle} onError={setError} icon={icon} />
+          ) : (
+            <button key={name} type="button" className="btn btn--outline" aria-label={`Continue with ${name}`} disabled title="Coming soon">
+              {icon}
+            </button>
+          )
+        )}
       </div>
+      {error && <p className="field__error auth-social__error" role="alert">{error}</p>}
     </>
   );
 }

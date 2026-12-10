@@ -5,6 +5,8 @@ import { handle } from "../../controllers/userControllers/dashboardController.js
 import { User } from "../../models/User.js";
 import { hashPassword, verifyPassword } from "../../services/password.js";
 import { requireUser } from "../../middleware/userAuth.js";
+import { getEnv } from "../../config/env.js";
+import { verifyGoogleCredential } from "../../services/googleAuth.js";
 import { normalizePhone, parseProfileUpdate, parseSignup } from "../../services/signupInput.js";
 import { issueUserToken } from "../../services/userToken.js";
 
@@ -17,9 +19,17 @@ const publicUser = (u) => ({ id: u.id, name: u.name, username: u.username, gende
 const newClientId = () => randomBytes(16).toString("hex");
 
 router.post("/signup", handle(async (req, res) => {
-  const { password, ...data } = parseSignup(req.body);
+  const withGoogle = typeof req.body?.googleCredential === "string" && req.body.googleCredential !== "";
+  const { password, ...data } = parseSignup(req.body, { passwordRequired: !withGoogle });
   try {
-    const user = await User.create({ ...data, clientId: data.clientId ?? newClientId(), passwordHash: await hashPassword(password) });
+    let extra = { passwordHash: password ? await hashPassword(password) : undefined };
+    if (withGoogle) {
+      // the email and Google id come from Google's verified token, never from the form
+      const g = await verifyGoogleCredential(req.body.googleCredential, getEnv().googleClientId);
+      extra = { googleId: g.sub };
+      data.email = g.email;
+    }
+    const user = await User.create({ ...data, ...extra, clientId: data.clientId ?? newClientId() });
     return res.status(201).json({ token: issueUserToken(user.id), user: publicUser(user) });
   } catch (err) {
     if (err?.code !== 11000) throw err;
@@ -53,6 +63,22 @@ router.post("/login", handle(async (req, res) => {
     return res.status(401).json({ message: "Wrong username or password." });
   }
   fails.delete(req.ip);
+  if (!user.clientId) { user.clientId = newClientId(); await user.save(); }
+  return res.json({ token: issueUserToken(user.id), user: publicUser(user) });
+}));
+
+/**
+ * "Continue with Google": an existing account (same Google id, or same verified email) is logged in.
+ * A new person gets { needsProfile: true } and finishes the usual signup form (no password needed).
+ */
+router.post("/google", handle(async (req, res) => {
+  const g = await verifyGoogleCredential(req.body?.credential, getEnv().googleClientId);
+  let user = await User.findOne({ googleId: g.sub });
+  if (!user) {
+    user = await User.findOne({ email: g.email });
+    if (user) { user.googleId = g.sub; await user.save(); } // link: Google confirmed this email
+  }
+  if (!user) return res.json({ needsProfile: true, profile: { name: g.name, email: g.email } });
   if (!user.clientId) { user.clientId = newClientId(); await user.save(); }
   return res.json({ token: issueUserToken(user.id), user: publicUser(user) });
 }));

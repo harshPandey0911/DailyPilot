@@ -57,6 +57,13 @@ function startSession({ token, user }) {
   if (user.clientId) localStorage.setItem("dp_client_id", user.clientId);
 }
 
+/** Returns { needsProfile: true, profile } for a new person, otherwise logs them in. */
+export async function googleSignIn(credential) {
+  const data = await post("/api/auth/google", { credential });
+  if (!data.needsProfile) startSession(data);
+  return data;
+}
+
 export async function login(credentials) {
   const data = await post("/api/auth/login", credentials);
   startSession(data);

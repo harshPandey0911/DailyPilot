@@ -6,7 +6,7 @@
 .auth {
   --zone: clamp(8.5rem, 22dvh, 13rem);       /* space reserved for the docked logo */
   --logo-w: clamp(6.5rem, 17dvh, 9rem);      /* docked logo width */
-  position: relative; min-height: 100dvh; overflow-x: clip; background: var(--color-bg);
+  position: relative; min-height: 100dvh; overflow: clip; /* decoration circles must not add scroll */ background: var(--color-bg);
   transition: background-color 0.9s var(--ease);
 }
 .auth.is-intro { background: var(--color-primary); height: 100dvh; overflow: hidden; }
@@ -145,3 +145,14 @@
   .auth-form--wide .auth-form__group { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }
   .auth-form--wide .auth-form__group > fieldset { grid-column: 1 / -1; }
 }
+
+/* Our round button is what you see; Google's real button is invisible on top and takes the click. */
+.gbtn { position: relative; width: 3.5rem; height: 3.5rem; }
+.gbtn__face { width: 100%; height: 100%; min-height: 0; padding: 0; border-radius: 50%; background: var(--color-surface); }
+.gbtn__face svg { width: 1.5rem; height: 1.5rem; }
+.gbtn:hover .gbtn__face { background: var(--color-surface-alt); }
+.gbtn:focus-within .gbtn__face { box-shadow: var(--shadow-focus); }
+.gbtn__hit { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; border-radius: 50%; opacity: 0.01; cursor: pointer; }
+.gbtn__hit > div { transform: scale(1.5); transform-origin: center; }
+.auth-social__error { text-align: center; }
+.auth-social .btn:disabled { opacity: 0.5; }

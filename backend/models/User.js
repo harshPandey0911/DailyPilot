@@ -12,6 +12,7 @@ const userSchema = new mongoose.Schema(
     heightCm: Number,
     gender: String,
     focusArea: String,
+    googleId: { type: String, index: { unique: true, sparse: true } }, // set for accounts linked to Google
     passwordHash: { type: String, select: false }, // scrypt hash; never returned by default
     clientId: String, // links this profile to the browser's dashboard logs until login exists
   },

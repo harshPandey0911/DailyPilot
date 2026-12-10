@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { PasswordField, TextField } from "../../components/forms/TextField.jsx";
 import {
   AtIcon, BackIcon, CalendarIcon, HourglassIcon, LockIcon, MailIcon, PhoneIcon, RulerIcon, ScaleIcon, UserIcon,
 } from "../../components/forms/Icons.jsx";
 import SocialAuth from "../../components/auth/SocialAuth.jsx";
 import { getHeightHelperUrl } from "../../services/authService.js";
-import { getDraftPassword, loadDraft, saveDraft, setDraftPassword } from "../../services/profileDraft.js";
+import { getDraftPassword, loadDraft, saveDraft, setDraftGoogle, setDraftPassword } from "../../services/profileDraft.js";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_RE = /^\+?[0-9\s-]{10,15}$/;
@@ -36,15 +36,17 @@ function ageFromDob(dob) {
   return age;
 }
 
-function validate(v) {
+function validate(v, google = false) {
   const e = {};
   if (v.name.trim().length < 2) e.name = "Enter your full name";
   if (!USERNAME_RE.test(v.username) || /^\.|\.$/.test(v.username)) e.username = "3–30 characters: letters, numbers, . or _";
   if (!PHONE_RE.test(v.phone.trim())) e.phone = "Enter a valid mobile number";
   if (v.email.trim() && !EMAIL_RE.test(v.email.trim())) e.email = "Enter a valid email address";
-  if (v.password.length < 8) e.password = "Use at least 8 characters";
-  else if (v.password.length > 128) e.password = "Use at most 128 characters";
-  if (v.confirm !== v.password) e.confirm = "Passwords don't match";
+  if (!google) { // Google accounts have no password
+    if (v.password.length < 8) e.password = "Use at least 8 characters";
+    else if (v.password.length > 128) e.password = "Use at most 128 characters";
+    if (v.confirm !== v.password) e.confirm = "Passwords don't match";
+  }
   if (v.area !== "fitness") { e.area = "Choose what you want to focus on"; return e; }
 
   if (v.dob) {
@@ -67,6 +69,7 @@ function validate(v) {
 
 export default function Signup() {
   const navigate = useNavigate();
+  const google = useLocation().state?.google ?? null; // set when the person came from "Continue with Google"
   const formRef = useRef(null);
   const [errors, setErrors] = useState({});
   const [draft] = useState(() => loadDraft() ?? {}); // set when coming back via "Edit details"
@@ -91,7 +94,7 @@ export default function Signup() {
     v.height = v.height ?? "";
     v.age = v.age ?? "";
     v.dob = v.dob ?? "";
-    const found = validate(v);
+    const found = validate(v, Boolean(google));
     setErrors(found);
     const firstBad = Object.keys(found)[0];
     if (firstBad) {
@@ -101,6 +104,7 @@ export default function Signup() {
 
     const { password, confirm, ...profile } = v;
     setDraftPassword(password);
+    setDraftGoogle(google?.credential ?? "");
     saveDraft({ ...profile, name: v.name.trim(), phone: v.phone.trim(), email: v.email.trim() });
     navigate("/verify-profile");
   }
@@ -108,13 +112,14 @@ export default function Signup() {
   return (
     <>
       <Link className="btn btn--ghost btn--icon auth__back" to="/login" aria-label="Back to login"><BackIcon /></Link>
-      <form ref={formRef} className="auth-form auth-form--wide" onSubmit={onSubmit} noValidate>
+      <form key={google?.credential ?? "form"} ref={formRef} className="auth-form auth-form--wide" onSubmit={onSubmit} noValidate>
         <div>
           <h1 className="auth-form__title">Create Your Account</h1>
           <p className="text-secondary">Start your productivity journey with DailyPilot.</p>
         </div>
 
-        <TextField id="name" defaultValue={draft.name} label="Full name" icon={<UserIcon />} autoComplete="name" placeholder="Jane Doe" error={errors.name} />
+        {google && <div className="alert alert--success" role="status"><p>Signing up with Google ({google.email}). Fill in the rest to finish. No password needed.</p></div>}
+        <TextField id="name" defaultValue={draft.name || google?.name} label="Full name" icon={<UserIcon />} autoComplete="name" placeholder="Jane Doe" error={errors.name} />
         <TextField
           id="username" defaultValue={draft.username} label="Username" icon={<AtIcon />} autoComplete="off" autoCapitalize="none" spellCheck={false}
           placeholder="jane.doe"
@@ -122,9 +127,13 @@ export default function Signup() {
           error={errors.username}
         />
         <TextField id="phone" defaultValue={draft.phone} label="Mobile number" icon={<PhoneIcon />} type="tel" autoComplete="tel" inputMode="tel" placeholder="+91 98765 43210" error={errors.phone} />
-        <TextField id="email" defaultValue={draft.email} label="Email address (optional)" icon={<MailIcon />} type="email" autoComplete="email" inputMode="email" placeholder="you@example.com" error={errors.email} />
-        <PasswordField id="password" defaultValue={getDraftPassword()} label="Password" icon={<LockIcon />} autoComplete="new-password" placeholder="At least 8 characters" error={errors.password} />
-        <PasswordField id="confirm" defaultValue={getDraftPassword()} label="Confirm password" icon={<LockIcon />} autoComplete="new-password" placeholder="Re-enter password" error={errors.confirm} />
+        <TextField id="email" defaultValue={google?.email ?? draft.email} readOnly={Boolean(google)} label="Email address (optional)" icon={<MailIcon />} type="email" autoComplete="email" inputMode="email" placeholder="you@example.com" error={errors.email} />
+        {!google && (
+          <>
+          <PasswordField id="password" defaultValue={getDraftPassword()} label="Password" icon={<LockIcon />} autoComplete="new-password" placeholder="At least 8 characters" error={errors.password} />
+          <PasswordField id="confirm" defaultValue={getDraftPassword()} label="Confirm password" icon={<LockIcon />} autoComplete="new-password" placeholder="Re-enter password" error={errors.confirm} />
+          </>
+        )}
 
         <fieldset className="field-group">
           <legend className="field__label">What do you want to focus on?</legend>

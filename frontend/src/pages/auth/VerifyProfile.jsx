@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import logo from "../../assets/DailyPilot Logo.png";
 import { AtIcon, CalendarIcon, HourglassIcon, MailIcon, PhoneIcon, RulerIcon, ScaleIcon, TargetIcon, UserIcon } from "../../components/forms/Icons.jsx";
-import { clearDraft, getDraftPassword, loadDraft } from "../../services/profileDraft.js";
+import { clearDraft, getDraftGoogle, getDraftPassword, loadDraft } from "../../services/profileDraft.js";
 import { clientId } from "../../services/dashboardService.js";
 import { signup } from "../../services/authService.js";
 import { generateRealisticPortrait, getPortraitStatus } from "../../services/avatarService.js";
@@ -49,7 +49,7 @@ export default function VerifyProfile() {
   }, []);
 
   // a reload clears the in-memory password, so the user re-enters it on the form
-  if (!draft || !getDraftPassword()) return <Navigate to="/signup" replace />;
+  if (!draft || (!getDraftPassword() && !getDraftGoogle())) return <Navigate to="/signup" replace />;
 
   const age = draft.dob ? ageFromDob(draft.dob) : Number(draft.age);
   const heightCm = Number(draft.height);
@@ -105,7 +105,7 @@ export default function VerifyProfile() {
         gender: draft.gender,
         focusArea: draft.area || "fitness",
         clientId: clientId(),
-        password: getDraftPassword(),
+        ...(getDraftGoogle() ? { googleCredential: getDraftGoogle() } : { password: getDraftPassword() }),
       });
       clearDraft();
       navigate("/home");
