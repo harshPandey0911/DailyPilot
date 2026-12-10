@@ -3,6 +3,7 @@ import { isDbConnected } from "./config/db.js";
 import { getEnv } from "./config/env.js";
 import avatarRoutes from "./routes/public-routes/avatarRoutes.js";
 import authRoutes from "./routes/public-routes/authRoutes.js";
+import socialRoutes from "./routes/user-routes/socialRoutes.js";
 import foodRoutes from "./routes/public-routes/foodRoutes.js";
 import adminRoutes from "./routes/admin-routes/adminRoutes.js";
 import dashboardRoutes from "./routes/user-routes/dashboardRoutes.js";
@@ -18,7 +19,7 @@ export function createApp() {
       res.setHeader("Access-Control-Allow-Origin", origin);
       res.setHeader("Vary", "Origin");
     }
-    res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,OPTIONS");
+    res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,OPTIONS");
     res.setHeader("Access-Control-Allow-Headers", "Content-Type,Authorization,X-Client-Id");
     res.setHeader("X-Content-Type-Options", "nosniff");
     if (req.method === "OPTIONS") return res.sendStatus(204);
@@ -34,6 +35,7 @@ export function createApp() {
   app.use("/api/avatar", avatarRoutes);
   app.use("/api/auth", authRoutes);
   app.use("/api/food", foodRoutes);
+  app.use("/api/social", socialRoutes);
   app.use("/api/dashboard", dashboardRoutes);
   app.use("/api/admin", adminRoutes);
 

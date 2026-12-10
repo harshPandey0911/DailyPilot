@@ -14,7 +14,7 @@ export const handle = (fn) => async (req, res, next) => {
   }
 };
 
-async function loadConfig() {
+export async function loadConfig() {
   const doc = await DashboardConfig.findOne({ key: "default" }).lean();
   // defaults first, so content saved before a new field existed still has it
   return { ...DEFAULT_CONFIG, ...doc?.data, sections: { ...DEFAULT_CONFIG.sections, ...doc?.data?.sections } };
@@ -28,7 +28,7 @@ function identify(req) {
   return { clientId, date };
 }
 
-async function dashboardFor({ clientId, date }) {
+export async function dashboardFor({ clientId, date }) {
   const monday = shiftDate(date, -((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7));
   const [config, log, recent, weekLogs] = await Promise.all([
     loadConfig(),

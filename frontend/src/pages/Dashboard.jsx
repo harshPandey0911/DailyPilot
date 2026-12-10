@@ -8,6 +8,7 @@ import WorkoutArt from "../components/WorkoutArt.jsx";
 import ActivityTab from "../components/ActivityTab.jsx";
 import NotificationsTab from "../components/NotificationsTab.jsx";
 import ProfileTab from "../components/ProfileTab.jsx";
+import FeedTab from "../components/FeedTab.jsx";
 import { buildReminders } from "../utils/reminders.js";
 import { useActivityTracker } from "../hooks/useActivityTracker.js";
 import { BellIcon, FitnessIcon, HomeIcon, PersonIcon, PinIcon, ScanIcon } from "../components/NavIcons.jsx";
@@ -509,46 +510,12 @@ export default function Dashboard() {
     if (action.type === "meal") run(() => setMeal(action.mealId, true));
     else if (action.type === "water") run(addWater);
     else if (action.type === "workout") setTab("Workout");
-    else if (action.type === "sleep") { setPanel("sleep"); setTab("Home"); }
+    else if (action.type === "sleep") { setPanel("sleep"); setTab("Profile"); }
   };
-  const TabIcon = TABS.find((n) => n.label === tab).Icon;
-
-  return (
-    <div className="app-shell dashboard">
-      <div className="app-body">
-        <Sidebar active={tab} onChange={setTab} />
-        <main className="app-main">
-          <div className="container dash">
-            <header className="profile">
-              <span className="profile__avatar" aria-hidden="true">{name[0].toUpperCase()}</span>
-              <div className="flex-1">
-                <p className="text-secondary">{greeting}</p>
-                <h1 className="profile__name">{name}</h1>
-              </div>
-              <button type="button" className="round-btn" aria-label="Go to calendar" onClick={() => { setTab("Home"); requestAnimationFrame(() => calendarRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })); }}>
-                <CalendarDays size={20} />
-              </button>
-              <button type="button" className="round-btn" aria-label={due ? `Notifications: ${reminders.length} new` : "Notifications"} onClick={() => setTab("Notifications")}>
-                <Bell size={20} />{due && <span className="round-btn__dot" />}
-              </button>
-            </header>
-
-            {tab === "Workout" ? (
-              data ? <WorkoutTab config={config} week={week} date={date} log={log} gender={gender} isToday={isToday} busy={busy} session={session} onStart={startWorkout} onFinish={finishWorkout} onCancel={endSession} onUndo={() => run(() => setWorkout(false))} /> : <div className="loading-overlay"><span className="spinner" role="status" aria-label="Loading" /></div>
-            ) : tab === "Activity" ? (
-              data ? <ActivityTab config={config} activities={log.activities ?? []} isToday={isToday} busy={busy} tracker={tracker} onSave={(a) => run(() => addActivity(a))} /> : <div className="loading-overlay"><span className="spinner" role="status" aria-label="Loading" /></div>
-            ) : tab === "Notifications" ? (
-              data ? <NotificationsTab reminders={reminders} busy={busy} onAction={runReminder} /> : <div className="loading-overlay"><span className="spinner" role="status" aria-label="Loading" /></div>
-            ) : tab === "Profile" ? (
-              <ProfileTab onSaved={refreshName} />
-            ) : tab !== "Home" ? (
-              <div className="empty-state">
-                <span className="empty-state__icon"><TabIcon aria-hidden="true" /></span>
-                <h2 className="empty-state__title">{tab}</h2>
-                <p>This section is coming soon.</p>
-              </div>
-            ) : (
-              <>
+  // what the user can share from Home: their own saved activities, finished workout and streak
+  const share = { date, activities: log?.activities ?? [], workoutDone: Boolean(log?.workoutDone), workoutMinutes: log?.workoutMinutes ?? 0, workoutKcal: log?.workoutKcal ?? 0, streak: data?.streak ?? 0 };
+  const todayView = (
+    <>
                 {error && (
                   <div className="alert alert--danger" role="alert">
                     <p className="flex-1">{error}</p>
@@ -588,7 +555,48 @@ export default function Dashboard() {
                     )}
                   </div>
                 )}
-              </>
+    </>
+  );
+  const TabIcon = TABS.find((n) => n.label === tab).Icon;
+
+  return (
+    <div className="app-shell dashboard">
+      <div className="app-body">
+        <Sidebar active={tab} onChange={setTab} />
+        <main className="app-main">
+          <div className="container dash">
+            {tab !== "Home" && (
+            <header className="profile">
+              <span className="profile__avatar" aria-hidden="true">{name[0].toUpperCase()}</span>
+              <div className="flex-1">
+                <p className="text-secondary">{greeting}</p>
+                <h1 className="profile__name">{name}</h1>
+              </div>
+              <button type="button" className="round-btn" aria-label="Go to calendar" onClick={() => { setTab("Profile"); requestAnimationFrame(() => calendarRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })); }}>
+                <CalendarDays size={20} />
+              </button>
+              <button type="button" className="round-btn" aria-label={due ? `Notifications: ${reminders.length} new` : "Notifications"} onClick={() => setTab("Notifications")}>
+                <Bell size={20} />{due && <span className="round-btn__dot" />}
+              </button>
+            </header>
+            )}
+
+            {tab === "Workout" ? (
+              data ? <WorkoutTab config={config} week={week} date={date} log={log} gender={gender} isToday={isToday} busy={busy} session={session} onStart={startWorkout} onFinish={finishWorkout} onCancel={endSession} onUndo={() => run(() => setWorkout(false))} /> : <div className="loading-overlay"><span className="spinner" role="status" aria-label="Loading" /></div>
+            ) : tab === "Activity" ? (
+              data ? <ActivityTab config={config} activities={log.activities ?? []} isToday={isToday} busy={busy} tracker={tracker} onSave={(a) => run(() => addActivity(a))} /> : <div className="loading-overlay"><span className="spinner" role="status" aria-label="Loading" /></div>
+            ) : tab === "Notifications" ? (
+              data ? <NotificationsTab reminders={reminders} busy={busy} onAction={runReminder} /> : <div className="loading-overlay"><span className="spinner" role="status" aria-label="Loading" /></div>
+            ) : tab === "Profile" ? (
+              <ProfileTab onSaved={refreshName} today={todayView} />
+            ) : tab !== "Home" ? (
+              <div className="empty-state">
+                <span className="empty-state__icon"><TabIcon aria-hidden="true" /></span>
+                <h2 className="empty-state__title">{tab}</h2>
+                <p>This section is coming soon.</p>
+              </div>
+            ) : (
+              <FeedTab share={share} unread={reminders.length} onNotifications={() => setTab("Notifications")} />
             )}
           </div>
         </main>

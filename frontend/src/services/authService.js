@@ -17,7 +17,7 @@ async function post(path, body) {
   return data;
 }
 
-async function authed(path, method = "GET", body) {
+export async function authed(path, method = "GET", body) {
   let res;
   try {
     res = await fetch(`${BASE}${path}`, {
