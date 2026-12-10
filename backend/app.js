@@ -3,6 +3,7 @@ import { isDbConnected } from "./config/db.js";
 import { getEnv } from "./config/env.js";
 import avatarRoutes from "./routes/public-routes/avatarRoutes.js";
 import authRoutes from "./routes/public-routes/authRoutes.js";
+import foodRoutes from "./routes/public-routes/foodRoutes.js";
 import adminRoutes from "./routes/admin-routes/adminRoutes.js";
 import dashboardRoutes from "./routes/user-routes/dashboardRoutes.js";
 import { errorHandler } from "./middleware/errorHandler.js";
@@ -32,6 +33,7 @@ export function createApp() {
 
   app.use("/api/avatar", avatarRoutes);
   app.use("/api/auth", authRoutes);
+  app.use("/api/food", foodRoutes);
   app.use("/api/dashboard", dashboardRoutes);
   app.use("/api/admin", adminRoutes);
 

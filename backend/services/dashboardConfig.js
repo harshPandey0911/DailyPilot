@@ -9,13 +9,15 @@ export const DEFAULT_CONFIG = {
   hydration: { goalMl: 2000, stepMl: 250 },
   sleep: { goalHours: 8 },
   nutrition: { goalKcal: 2000 },
+  activity: { kcalPerKm: { walk: 55, run: 75, cycle: 28 } },
+  announcements: [], // shown at the top of every user's Notifications page
   meals: [
     { id: "oats", label: "Breakfast", time: "08:30", title: "Berry Oat Bowl", description: "Slow-release energy", kcal: 456, protein: 18, carbs: 62, fat: 12, imageUrl: "", recipe: "" },
     { id: "toast", label: "Breakfast", time: "08:30", title: "Egg & Avocado Toast", description: "Protein-rich start", kcal: 512, protein: 24, carbs: 38, fat: 28, imageUrl: "", recipe: "" },
     { id: "lunch", label: "Lunch time", time: "13:30", title: "High-Protein Grilled Paneer Bowl", description: "Nutrient-dense recovery bowl", kcal: 480, protein: 32, carbs: 42, fat: 14, imageUrl: "", recipe: "Grill paneer, then serve over brown rice with fresh greens and a lemon dressing." },
     { id: "snack", label: "Snack", time: "17:00", title: "Greek Yogurt, Berries & Almonds", description: "Light protein snack", kcal: 210, protein: 14, carbs: 18, fat: 9, imageUrl: "", recipe: "" },
   ],
-  workouts: [{ id: "upper", day: -1, title: "Full Body Workout", minutes: 20, kcal: 180, intensity: "Beginner", imageUrl: "", imageUrlFemale: "", imageUrlMale: "" }],
+  workouts: [{ id: "upper", day: -1, title: "Full Body Workout", minutes: 20, kcal: 180, intensity: "Beginner", imageUrl: "", imageUrlFemale: "", imageUrlMale: "", exercises: ["Warm-up: 3 min", "Lunges: 3 x 12", "Squats: 3 x 15", "Push-ups: 3 x 10", "Plank: 3 x 30 sec", "Cool-down stretch: 2 min"] }],
   quotes: ["Drink enough water and stay active throughout the day."], // shown as the daily health tip
 };
 
@@ -90,6 +92,7 @@ export function sanitizeConfig(input) {
       imageUrl: imageUrl(w.imageUrl),
       imageUrlFemale: imageUrl(w.imageUrlFemale),
       imageUrlMale: imageUrl(w.imageUrlMale),
+      exercises: list(w.exercises ?? [], `${at} exercises`, 20).map((x) => text(x, `${at} exercise`, 100, false)).filter(Boolean),
     };
   });
 
@@ -105,6 +108,7 @@ export function sanitizeConfig(input) {
     },
     calories: { goalKcal: num(c.calories?.goalKcal, "Calories burned goal", 50, 10000) },
     sleep: { goalHours: num(c.sleep?.goalHours, "Sleep goal (hours)", 1, 14) },
+    activity: { kcalPerKm: { walk: num(c.activity?.kcalPerKm?.walk, "Walk kcal per km", 1, 500), run: num(c.activity?.kcalPerKm?.run, "Run kcal per km", 1, 500), cycle: num(c.activity?.kcalPerKm?.cycle, "Cycle kcal per km", 1, 500) } },
     nutrition: { goalKcal: num(c.nutrition?.goalKcal, "Nutrition goal (kcal)", 500, 8000) },
     hydration: {
       goalMl: num(c.hydration?.goalMl, "Water goal (ml)", 500, 10000),
@@ -112,6 +116,7 @@ export function sanitizeConfig(input) {
     },
     meals: uniqueIds(meals, "Meal"),
     workouts: uniqueIds(workouts, "Workout"),
+    announcements: list(c.announcements ?? [], "Announcements", 10).map((x) => text(x, "Announcement", 200, false)).filter(Boolean),
     quotes: list(c.quotes, "Quotes", 60).map((q) => text(q, "Quote", 240, false)).filter(Boolean),
   };
 }
@@ -119,7 +124,7 @@ export function sanitizeConfig(input) {
 const DAY_MS = 86_400_000;
 export const shiftDate = (date, days) => new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
 
-export const hasActivity = (log) => Boolean(log && (log.walks?.length || log.waterMl > 0 || log.sleepMinutes > 0 || log.consumed?.length || log.workoutDone));
+export const hasActivity = (log) => Boolean(log && (log.walks?.length || log.waterMl > 0 || log.sleepMinutes > 0 || log.addedMeals?.length || log.activities?.length || log.consumed?.length || log.workoutDone));
 
 /** Consecutive active days ending today (or yesterday, so the streak isn't lost before today's first log). */
 export function computeStreak(activeDates, today) {

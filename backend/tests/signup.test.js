@@ -36,3 +36,13 @@ test("parseSignup requires a password", () => {
   assert.throws(() => parseSignup({ ...body, password: "short" }), /Password/);
   assert.equal(parseSignup({ ...body, password: "longenough1" }).password, "longenough1");
 });
+
+import { parseProfileUpdate } from "../services/signupInput.js";
+
+test("parseProfileUpdate validates editable fields only", () => {
+  const ok = parseProfileUpdate({ name: "New Name", email: "", age: 30, weightKg: 60, heightCm: 165, username: "ignored", gender: "male" });
+  assert.deepEqual(ok, { name: "New Name", email: "", age: 30, weightKg: 60, heightCm: 165 });
+  assert.throws(() => parseProfileUpdate({ name: "A", age: 30, weightKg: 60, heightCm: 165 }), /name/);
+  assert.throws(() => parseProfileUpdate({ name: "Ok Name", email: "bad", age: 30, weightKg: 60, heightCm: 165 }), /email/);
+  assert.throws(() => parseProfileUpdate({ name: "Ok Name", age: 30, weightKg: 5, heightCm: 165 }), /Weight/);
+});

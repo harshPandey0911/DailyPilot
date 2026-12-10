@@ -8,6 +8,7 @@ export function getEnv() {
       .map((s) => s.trim())
       .filter(Boolean),
     geminiApiKey: (process.env.GEMINI_API_KEY || "").trim(),
+    geminiTextModel: (process.env.GEMINI_TEXT_MODEL || "gemini-2.5-flash").trim(),
     geminiImageModel: (process.env.GEMINI_IMAGE_MODEL || "gemini-2.5-flash-image").trim(),
     sdWebuiUrl: (process.env.SD_WEBUI_URL || "").trim().replace(/\/+$/, ""),
   };

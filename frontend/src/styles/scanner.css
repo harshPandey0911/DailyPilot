@@ -1,0 +1,42 @@
+/* Food scanner: camera view with corner brackets, translucent bottom sheet, result chips. */
+.scan { min-height: 100dvh; max-width: 30rem; margin-inline: auto; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3) var(--space-4) calc(var(--space-6) + env(safe-area-inset-bottom)); background: var(--color-bg); }
+.scan__top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.scan__title { font-size: var(--fs-body); font-weight: var(--fw-semibold); }
+
+.scan__view { position: relative; flex: 1 1 16rem; min-height: 18rem; max-height: 62dvh; overflow: hidden; border-radius: var(--radius-xl); background: var(--color-surface-dark); }
+.scan__video, .scan__photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.scan__corner { position: absolute; width: 2.75rem; height: 2.75rem; border: 3px solid rgb(255 255 255 / 0.92); filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.4)); pointer-events: none; }
+.scan__corner--tl { top: 14%; left: 12%; border-right: 0; border-bottom: 0; border-top-left-radius: 14px; }
+.scan__corner--tr { top: 14%; right: 12%; border-left: 0; border-bottom: 0; border-top-right-radius: 14px; }
+.scan__corner--bl { bottom: 14%; left: 12%; border-right: 0; border-top: 0; border-bottom-left-radius: 14px; }
+.scan__corner--br { bottom: 14%; right: 12%; border-left: 0; border-top: 0; border-bottom-right-radius: 14px; }
+.scan__note { position: absolute; inset: auto var(--space-4) var(--space-4); padding: var(--space-3); text-align: center; font-size: var(--fs-caption); color: var(--color-text-inverse); background: rgb(17 23 19 / 0.7); border-radius: var(--radius-md); }
+.scan__beam { position: absolute; left: 0; right: 0; height: 3px; background: var(--color-primary); box-shadow: 0 0 14px var(--color-primary); animation: scan-sweep 1.8s ease-in-out infinite alternate; }
+@keyframes scan-sweep { from { top: 8%; } to { top: 92%; } }
+
+.scan__sheet { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-xl); background: var(--color-surface); border: 1px solid var(--color-border); box-shadow: var(--shadow-md); }
+.scan__sheet--center { align-items: center; padding-block: var(--space-6); }
+.scan__controls { display: flex; align-items: center; justify-content: space-around; }
+.scan__shutter { display: grid; place-items: center; width: 4.5rem; height: 4.5rem; border-radius: 50%; background: var(--color-surface-dark); color: var(--color-primary); box-shadow: 0 0 0 5px var(--color-primary-light), var(--shadow-md); transition: transform var(--duration-fast) var(--ease); }
+.scan__shutter:active:not(:disabled) { transform: scale(0.94); }
+.scan__shutter:disabled { opacity: 0.4; }
+.scan__hint { text-align: center; }
+
+.scan__chip { position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; gap: var(--space-2); max-width: 70%; padding: 0.3rem 0.7rem 0.3rem 0.5rem; border-radius: var(--radius-pill); background: rgb(17 23 19 / 0.72); color: var(--color-text-inverse); font-size: var(--fs-caption); line-height: 1.2; backdrop-filter: blur(4px); }
+.scan__chip > span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.scan__chip strong { font-weight: var(--fw-semibold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scan__chip small { opacity: 0.85; }
+
+.scan__dish { font-size: var(--fs-h2); }
+.scan__total { display: flex; align-items: center; justify-content: space-between; padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-lg); font-weight: var(--fw-semibold); }
+.scan__total svg { color: var(--color-steps); }
+.scan__macros { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); margin: 0; }
+.scan__macros > div { padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.scan__macros dt { font-size: var(--fs-caption); color: var(--color-text-secondary); }
+.scan__macros dd { margin: 0; font-family: var(--font-heading); font-size: var(--fs-h3); font-weight: var(--fw-bold); }
+.scan__macros small { font-size: var(--fs-meta); font-weight: var(--fw-regular); color: var(--color-text-secondary); }
+.scan__score { position: relative; height: 0.5rem; margin-top: var(--space-2); border-radius: var(--radius-pill); background: linear-gradient(90deg, var(--color-steps) 0 33%, var(--color-water) 33% 66%, var(--color-primary-active) 66% 100%); }
+.scan__score span { position: absolute; top: 50%; width: 0.9rem; height: 0.9rem; border-radius: 50%; background: var(--color-surface-dark); border: 2px solid var(--color-surface); transform: translate(-50%, -50%); }
+.scan__actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.scan__meals { grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr)); }
+.scan .chips { display: grid; gap: var(--space-2); }

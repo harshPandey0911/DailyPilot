@@ -1,9 +1,11 @@
 import { randomBytes } from "node:crypto";
+import mongoose from "mongoose";
 import { Router } from "express";
 import { handle } from "../../controllers/userControllers/dashboardController.js";
 import { User } from "../../models/User.js";
 import { hashPassword, verifyPassword } from "../../services/password.js";
-import { normalizePhone, parseSignup } from "../../services/signupInput.js";
+import { requireUser } from "../../middleware/userAuth.js";
+import { normalizePhone, parseProfileUpdate, parseSignup } from "../../services/signupInput.js";
 import { issueUserToken } from "../../services/userToken.js";
 
 const router = Router();
@@ -53,6 +55,45 @@ router.post("/login", handle(async (req, res) => {
   fails.delete(req.ip);
   if (!user.clientId) { user.clientId = newClientId(); await user.save(); }
   return res.json({ token: issueUserToken(user.id), user: publicUser(user) });
+}));
+
+const profile = (u) => ({
+  id: u.id, name: u.name, username: u.username, phone: u.phone, email: u.email ?? "", age: u.age, dob: u.dob ?? "",
+  weightKg: u.weightKg, heightCm: u.heightCm, gender: u.gender, focusArea: u.focusArea, createdAt: u.createdAt,
+});
+const findMe = (req, select = "") => (mongoose.isValidObjectId(req.userId) ? User.findById(req.userId).select(select) : null);
+
+router.get("/me", requireUser, handle(async (req, res) => {
+  const user = await findMe(req);
+  if (!user) return res.status(401).json({ message: "Please log in again." });
+  return res.json({ user: profile(user) });
+}));
+
+router.put("/me", requireUser, handle(async (req, res) => {
+  const { email, ...rest } = parseProfileUpdate(req.body);
+  const update = email ? { $set: { ...rest, email } } : { $set: rest, $unset: { email: "" } };
+  const user = mongoose.isValidObjectId(req.userId) ? await User.findByIdAndUpdate(req.userId, update, { new: true }) : null;
+  if (!user) return res.status(401).json({ message: "Please log in again." });
+  return res.json({ user: profile(user) });
+}));
+
+router.post("/password", requireUser, handle(async (req, res) => {
+  const key = `pw:${req.userId}`;
+  const now = Date.now();
+  const entry = fails.get(key);
+  if (entry && entry.until > now && entry.count >= MAX_FAILS) return res.status(429).json({ message: "Too many attempts. Try again in a few minutes." });
+  const next = String(req.body?.newPassword ?? "");
+  if (next.length < 8 || next.length > 128) return res.status(400).json({ message: "New password must be 8 to 128 characters." });
+  const user = await findMe(req, "+passwordHash");
+  if (!user) return res.status(401).json({ message: "Please log in again." });
+  if (!user.passwordHash || !(await verifyPassword(String(req.body?.currentPassword ?? ""), user.passwordHash))) {
+    fails.set(key, { count: entry && entry.until > now ? entry.count + 1 : 1, until: now + WINDOW_MS });
+    return res.status(401).json({ message: "Current password is wrong." });
+  }
+  fails.delete(key);
+  user.passwordHash = await hashPassword(next);
+  await user.save();
+  return res.json({ ok: true });
 }));
 
 export default router;

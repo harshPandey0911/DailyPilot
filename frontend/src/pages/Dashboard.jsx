@@ -1,20 +1,30 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowRight, Bell, CalendarDays, Leaf, Lightbulb, Check, ChevronLeft, ChevronRight, Droplet, Dumbbell, Flame, Footprints, Moon, Plus, Zap,
 } from "lucide-react";
 import BottomNavbar from "../components/BottomNavbar.jsx";
 import WorkoutArt from "../components/WorkoutArt.jsx";
-import { BellIcon, FitnessIcon, HomeIcon, PersonIcon, PinIcon } from "../components/NavIcons.jsx";
-import { addWalk, addWater, getDashboard, setMeal, setSleep, setWorkout, today, toISO } from "../services/dashboardService.js";
+import ActivityTab from "../components/ActivityTab.jsx";
+import NotificationsTab from "../components/NotificationsTab.jsx";
+import ProfileTab from "../components/ProfileTab.jsx";
+import { buildReminders } from "../utils/reminders.js";
+import { useActivityTracker } from "../hooks/useActivityTracker.js";
+import { BellIcon, FitnessIcon, HomeIcon, PersonIcon, PinIcon, ScanIcon } from "../components/NavIcons.jsx";
+import { addActivity, removeFood, addWalk, addWater, getDashboard, setMeal, setSleep, setWorkout, today, toISO } from "../services/dashboardService.js";
 import { loadDraft } from "../services/profileDraft.js";
 
+// Bottom bar: Scan sits in the middle. Notifications live behind the header bell.
 const NAV = [
-  { label: "Home", Icon: HomeIcon },
-  { label: "Workout", Icon: FitnessIcon },
-  { label: "Activity", Icon: PinIcon },
-  { label: "Notifications", Icon: BellIcon },
-  { label: "Profile", Icon: PersonIcon },
+  { label: "Home", path: "/home", Icon: HomeIcon },
+  { label: "Workout", path: "/workout", Icon: FitnessIcon },
+  { label: "Scan", path: "/scan", Icon: ScanIcon },
+  { label: "Activity", path: "/activity", Icon: PinIcon },
+  { label: "Profile", path: "/profile", Icon: PersonIcon },
 ];
+const NOTIFICATIONS = { label: "Notifications", path: "/notifications", Icon: BellIcon };
+const TABS = [...NAV, NOTIFICATIONS]; // every page of this layout
+const SIDE = [NAV[0], NAV[1], NAV[2], NAV[3], NOTIFICATIONS, NAV[4]]; // desktop sidebar keeps Notifications
 
 const parseDate = (iso) => new Date(`${iso}T00:00:00`);
 const addDays = (iso, n) => {
@@ -25,7 +35,7 @@ const addDays = (iso, n) => {
 
 const Sidebar = ({ active, onChange }) => (
   <nav className="sidebar" aria-label="Primary">
-    {NAV.map((n) => (
+    {SIDE.map((n) => (
       <button key={n.label} type="button" className={`nav-item ${n.label === active ? "is-active" : ""}`} aria-current={n.label === active ? "page" : undefined} onClick={() => onChange(n.label)}>
         <n.Icon size={20} /><span>{n.label}</span>
       </button>
@@ -153,7 +163,8 @@ function MealGroup({ label, meals, consumed, canLog, busy, onLog }) {
                   {m.description && <p className="text-caption">{m.description}</p>}
                   {m.recipe && <details className="text-caption"><summary>View recipe</summary><p>{m.recipe}</p></details>}
                 </div>
-                {canLog && (
+                {canLog && m.custom && <button type="button" className="btn btn--sm btn--outline" disabled={busy} onClick={() => onLog(() => removeFood(m.id))}>Remove</button>}
+                {canLog && !m.custom && (
                   <button type="button" className={`btn btn--sm ${done ? "btn--outline" : "btn--primary"}`} disabled={busy} onClick={() => onLog(() => setMeal(m.id, !done))}>
                     {done ? "Undo" : "Eaten"}
                   </button>
@@ -246,7 +257,7 @@ function WeeklyActivity({ week, selected, goal }) {
   );
 }
 
-function WorkoutBanner({ workout, gender, done, canLog, busy, onToggle }) {
+function WorkoutBanner({ workout, gender, done, running, canLog, busy, onToggle }) {
   const [broken, setBroken] = useState(false);
   const g = gender === "male" ? "male" : "female";
   // admin photo first, then the bundled photo for this gender, then the drawn figure
@@ -264,7 +275,7 @@ function WorkoutBanner({ workout, gender, done, canLog, busy, onToggle }) {
       <div className="wbanner__action">
         {canLog ? (
           <button type="button" className="wbanner__btn" disabled={busy} onClick={onToggle} aria-pressed={done}>
-            {done ? <><Check size={14} /> Completed</> : <>Start<span className="wbanner__more"> Workout</span> <ArrowRight size={14} /></>}
+            {done ? <><Check size={14} /> Completed</> : running ? <>In progress <ArrowRight size={14} /></> : <>Start<span className="wbanner__more"> Workout</span> <ArrowRight size={14} /></>}
           </button>
         ) : <span className="badge badge--neutral">{done ? "Done" : "Missed"}</span>}
       </div>
@@ -272,9 +283,9 @@ function WorkoutBanner({ workout, gender, done, canLog, busy, onToggle }) {
   );
 }
 
-function Nutrition({ config, groups, consumed, canLog, busy, onLog }) {
+function Nutrition({ config, groups, allMeals, consumed, canLog, busy, onLog }) {
   const [all, setAll] = useState(false);
-  const eaten = config.meals.filter((m) => consumed.includes(m.id));
+  const eaten = allMeals.filter((m) => consumed.includes(m.id));
   const sum = (k) => Math.round(eaten.reduce((s, m) => s + m[k], 0));
   const kcal = sum("kcal");
   const goal = config.nutrition.goalKcal;
@@ -307,12 +318,128 @@ function Nutrition({ config, groups, consumed, canLog, busy, onLog }) {
   );
 }
 
+const clock2 = (sec) => `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
+
+/** Live workout: timer, calories at the plan's own rate (kcal / planned minutes), exercise checklist. */
+function WorkoutSession({ workout, startedAt, busy, onFinish, onCancel }) {
+  const [now, setNow] = useState(Date.now());
+  const [ticked, setTicked] = useState([]);
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const sec = Math.max(0, Math.floor((now - startedAt) / 1000));
+  const minutes = sec / 60;
+  const kcal = Math.round((workout.kcal / workout.minutes) * minutes);
+  return (
+    <section className="tile-card session" aria-label="Workout in progress">
+      <p className="text-meta">In progress · {workout.title}</p>
+      <p className="session__time" role="timer" aria-live="off">{clock2(sec)}</p>
+      <progress className="meter" value={clampPct((minutes / workout.minutes) * 100)} max="100" aria-label="Workout progress" />
+      <dl className="session__stats">
+        <div><dt>Burned</dt><dd>{kcal} <small>kcal</small></dd></div>
+        <div><dt>Planned</dt><dd>{workout.minutes} <small>min</small></dd></div>
+        <div><dt>Done</dt><dd>{ticked.length}<small> / {workout.exercises.length}</small></dd></div>
+      </dl>
+      {workout.exercises.length > 0 && (
+        <ul className="session__ex" role="list">
+          {workout.exercises.map((x, i) => (
+            <li key={i}>
+              <label className="check"><input type="checkbox" checked={ticked.includes(i)} onChange={() => setTicked((t) => (t.includes(i) ? t.filter((n) => n !== i) : [...t, i]))} /><span>{x.replace(":", " ·")}</span></label>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="session__actions">
+        <button type="button" className="btn btn--primary" disabled={busy} onClick={() => onFinish(Math.max(1, Math.round(minutes)))}>Finish &amp; save</button>
+        <button type="button" className="btn btn--outline" onClick={onCancel}>Cancel</button>
+      </div>
+    </section>
+  );
+}
+
+const workoutFor = (config, dateISO) => {
+  const wd = parseDate(dateISO).getDay();
+  return config.workouts.find((w) => w.day === wd) ?? config.workouts.find((w) => w.day === -1) ?? null;
+};
+
+function WorkoutTab({ config, week, date, log, gender, isToday, busy, session, onStart, onFinish, onCancel, onUndo }) {
+  const today0 = workoutFor(config, date);
+  const plan = week.map((d) => ({ ...d, workout: workoutFor(config, d.date) }));
+  const planned = plan.filter((d) => d.workout);
+  const done = planned.filter((d) => d.date === date ? log.workoutDone : d.workoutDone);
+  // real minutes/calories of finished workouts; older entries without them fall back to the plan
+  const actual = (d, key) => ((d.date === date ? log : d)[key === "minutes" ? "workoutMinutes" : "workoutKcal"]) || d.workout[key];
+  const sum = (key) => done.reduce((s, d) => s + actual(d, key), 0);
+  const running = Boolean(session) && isToday && !log.workoutDone && today0;
+  return (
+    <div className="wtab">
+      {running && <WorkoutSession workout={today0} startedAt={session.startedAt} busy={busy} onFinish={onFinish} onCancel={onCancel} />}
+      {today0 ? <WorkoutBanner workout={today0} gender={gender} done={log.workoutDone} running={Boolean(running)} canLog={isToday} busy={busy} onToggle={onStart} /> : (
+        <section className="tile-card"><p className="empty-state__title">Rest day</p><p className="text-caption">No workout planned for this day.</p></section>
+      )}
+
+      {isToday && log.workoutDone && <button type="button" className="link-btn wtab__undo" disabled={busy} onClick={onUndo}>Undo completed workout</button>}
+      <section className="wtab__stats" aria-label="This week">
+        <div className="tile-card"><strong>{done.length}<small> / {planned.length}</small></strong><span>Workouts done</span></div>
+        <div className="tile-card"><strong>{sum("minutes")}<small> min</small></strong><span>Time trained</span></div>
+        <div className="tile-card"><strong>{sum("kcal")}<small> kcal</small></strong><span>Burned</span></div>
+      </section>
+
+      {today0 && today0.exercises.length > 0 && (
+        <section className="tile-card" aria-label="Exercises">
+          <h2 className="app-heading--compact">Today&apos;s exercises</h2>
+          <ol className="exlist">
+            {today0.exercises.map((x, i) => {
+              const [name, ...rest] = x.split(":");
+              return <li key={i}><span className="exlist__n">{i + 1}</span><span className="flex-1">{name.trim()}</span>{rest.length > 0 && <span className="text-caption">{rest.join(":").trim()}</span>}</li>;
+            })}
+          </ol>
+        </section>
+      )}
+
+      <section className="tile-card" aria-label="Weekly plan">
+        <h2 className="app-heading--compact">This week&apos;s plan</h2>
+        <ul className="plan" role="list">
+          {plan.map((d) => {
+            const finished = d.date === date ? log.workoutDone : d.workoutDone;
+            return (
+              <li key={d.date} className={d.date === date ? "is-today" : ""}>
+                <span className="plan__day"><span>{parseDate(d.date).toLocaleDateString(undefined, { weekday: "short" })}</span><strong>{d.date.slice(8)}</strong></span>
+                <span className="flex-1 min-w-0">
+                  <span className="plan__title">{d.workout ? d.workout.title : "Rest day"}</span>
+                  {d.workout && <span className="text-caption">{d.workout.minutes} min · {d.workout.kcal} kcal · {d.workout.intensity}</span>}
+                </span>
+                {d.workout && <span className={`plan__check ${finished ? "is-done" : ""}`} aria-label={finished ? "Done" : "Not done"}>{finished && <Check size={14} />}</span>}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    </div>
+  );
+}
+
 export default function Dashboard() {
-  const [tab, setTab] = useState("Home");
+  // The tab is the URL: /home, /workout, /activity, /notifications, /profile (back button works)
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const tab = TABS.find((n) => pathname.startsWith(n.path))?.label ?? "Home";
+  const setTab = (label) => navigate(TABS.find((n) => n.label === label).path);
   const [date, setDate] = useState(today);
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [session, setSession] = useState(() => {
+    try {
+      const s = JSON.parse(localStorage.getItem("dp_workout_session"));
+      return s && s.date === today() ? s : null; // a session never carries over to another day
+    } catch {
+      return null;
+    }
+  });
+  const tracker = useActivityTracker(); // keeps tracking while the user moves between tabs
+  const [, refreshName] = useReducer((n) => n + 1, 0); // re-reads the saved name after a profile edit
   const [panel, setPanel] = useState(""); // "steps" | "sleep" | ""
   const calendarRef = useRef(null);
   const latest = useRef(0); // ignore responses that arrive after a newer request
@@ -341,8 +468,20 @@ export default function Dashboard() {
     load();
     const refresh = () => document.visibilityState === "visible" && load();
     document.addEventListener("visibilitychange", refresh);
-    return () => document.removeEventListener("visibilitychange", refresh);
+    const timer = setInterval(refresh, 60_000); // picks up admin changes without a manual reload
+    return () => { document.removeEventListener("visibilitychange", refresh); clearInterval(timer); };
   }, [run, date]);
+
+  const endSession = () => { localStorage.removeItem("dp_workout_session"); setSession(null); };
+  const startWorkout = () => {
+    if (isToday && !log?.workoutDone && !session) {
+      const s = { date: today(), startedAt: Date.now() };
+      localStorage.setItem("dp_workout_session", JSON.stringify(s));
+      setSession(s);
+    }
+    setTab("Workout");
+  };
+  const finishWorkout = async (minutes) => { if (await run(() => setWorkout(true, minutes))) endSession(); };
 
   const hour = new Date().getHours();
   const greeting = hour < 12 ? "Good morning!" : hour < 17 ? "Good afternoon!" : "Good evening!";
@@ -353,15 +492,26 @@ export default function Dashboard() {
   const weekday = parseDate(date).getDay();
   const workout = config?.workouts.find((w) => w.day === weekday) ?? config?.workouts.find((w) => w.day === -1);
   const steps = log?.walks.reduce((s, w) => s + w.steps, 0) ?? 0;
-  const burned = config ? Math.round(steps * config.steps.kcalPerStep + (log.workoutDone && workout ? workout.kcal : 0)) : 0;
+  const burned = config ? Math.round(steps * config.steps.kcalPerStep + log.workoutKcal) : 0;
   const glasses = config ? Math.round(log.waterMl / config.hydration.stepMl) : 0;
   const goalGlasses = config ? Math.round(config.hydration.goalMl / config.hydration.stepMl) : 0;
-  const groups = config ? Object.entries(config.meals.reduce((acc, m) => ({ ...acc, [m.label]: [...(acc[m.label] ?? []), m] }), {}))
+  // food the user scanned or typed counts as eaten and shows under its meal (Breakfast, Lunch...)
+  const added = (log?.addedMeals ?? []).map((m) => ({ ...m, imageUrl: "", description: m.source === "scan" ? "Scanned" : "Added by you", recipe: "", custom: true }));
+  const allMeals = config ? [...config.meals, ...added] : [];
+  const consumedAll = [...(log?.consumed ?? []), ...added.map((m) => m.id)];
+  const groups = config ? Object.entries(allMeals.reduce((acc, m) => ({ ...acc, [m.label]: [...(acc[m.label] ?? []), m] }), {}))
     .sort(([, a], [, b]) => a[0].time.localeCompare(b[0].time)) : [];
   const tip = config?.quotes.length ? config.quotes[Math.floor(parseDate(date).getTime() / 86_400_000) % config.quotes.length] : "";
   const clock = new Date().toTimeString().slice(0, 5);
-  const due = isToday && config?.meals.some((m) => m.time <= clock && !log.consumed.includes(m.id));
-  const TabIcon = NAV.find((n) => n.label === tab).Icon;
+  const reminders = config ? buildReminders({ config, log, steps, glasses, goalGlasses, workout, streak: data.streak, isToday }) : [];
+  const due = reminders.length > 0;
+  const runReminder = (action) => {
+    if (action.type === "meal") run(() => setMeal(action.mealId, true));
+    else if (action.type === "water") run(addWater);
+    else if (action.type === "workout") setTab("Workout");
+    else if (action.type === "sleep") { setPanel("sleep"); setTab("Home"); }
+  };
+  const TabIcon = TABS.find((n) => n.label === tab).Icon;
 
   return (
     <div className="app-shell dashboard">
@@ -378,12 +528,20 @@ export default function Dashboard() {
               <button type="button" className="round-btn" aria-label="Go to calendar" onClick={() => { setTab("Home"); requestAnimationFrame(() => calendarRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })); }}>
                 <CalendarDays size={20} />
               </button>
-              <button type="button" className="round-btn" aria-label={due ? "Notifications: a meal is due" : "Notifications"} onClick={() => setTab("Notifications")}>
+              <button type="button" className="round-btn" aria-label={due ? `Notifications: ${reminders.length} new` : "Notifications"} onClick={() => setTab("Notifications")}>
                 <Bell size={20} />{due && <span className="round-btn__dot" />}
               </button>
             </header>
 
-            {tab !== "Home" ? (
+            {tab === "Workout" ? (
+              data ? <WorkoutTab config={config} week={week} date={date} log={log} gender={gender} isToday={isToday} busy={busy} session={session} onStart={startWorkout} onFinish={finishWorkout} onCancel={endSession} onUndo={() => run(() => setWorkout(false))} /> : <div className="loading-overlay"><span className="spinner" role="status" aria-label="Loading" /></div>
+            ) : tab === "Activity" ? (
+              data ? <ActivityTab config={config} activities={log.activities ?? []} isToday={isToday} busy={busy} tracker={tracker} onSave={(a) => run(() => addActivity(a))} /> : <div className="loading-overlay"><span className="spinner" role="status" aria-label="Loading" /></div>
+            ) : tab === "Notifications" ? (
+              data ? <NotificationsTab reminders={reminders} busy={busy} onAction={runReminder} /> : <div className="loading-overlay"><span className="spinner" role="status" aria-label="Loading" /></div>
+            ) : tab === "Profile" ? (
+              <ProfileTab onSaved={refreshName} />
+            ) : tab !== "Home" ? (
               <div className="empty-state">
                 <span className="empty-state__icon"><TabIcon aria-hidden="true" /></span>
                 <h2 className="empty-state__title">{tab}</h2>
@@ -415,8 +573,8 @@ export default function Dashboard() {
 
                     <div className="dash__col">
                       {on("weekly") && <WeeklyActivity week={week} selected={date} goal={config.steps.goal} />}
-                      {on("workout") && workout && <WorkoutBanner workout={workout} gender={gender} done={log.workoutDone} canLog={isToday} busy={busy} onToggle={() => run(() => setWorkout(!log.workoutDone))} />}
-                      {on("meals") && groups.length > 0 && <Nutrition config={config} groups={groups} consumed={log.consumed} canLog={isToday} busy={busy} onLog={run} />}
+                      {on("workout") && workout && <WorkoutBanner workout={workout} gender={gender} done={log.workoutDone} running={Boolean(session) && isToday && !log.workoutDone} canLog={isToday} busy={busy} onToggle={startWorkout} />}
+                      {on("meals") && groups.length > 0 && <Nutrition config={config} groups={groups} allMeals={allMeals} consumed={consumedAll} canLog={isToday} busy={busy} onLog={run} />}
                     </div>
                     {on("tip") && tip && (
                       <aside className="tip dash__tip" aria-label="Today's health tip">

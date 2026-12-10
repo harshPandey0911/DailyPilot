@@ -13,8 +13,12 @@ const logSchema = new mongoose.Schema(
     walks: [{ _id: false, hour: Number, steps: Number, minutes: Number }],
     waterMl: { type: Number, default: 0 },
     sleepMinutes: { type: Number, default: 0 },
+    addedMeals: [{ _id: false, id: String, label: String, title: String, kcal: Number, protein: Number, carbs: Number, fat: Number, time: String, source: String }],
+    activities: [{ _id: false, type: { type: String }, startedAt: Number, minutes: Number, distanceM: Number, steps: Number, kcal: Number, route: { type: [[Number]], default: [] } }],
     consumed: [String],
     workoutDone: { type: Boolean, default: false },
+    workoutMinutes: { type: Number, default: 0 },
+    workoutKcal: { type: Number, default: 0 },
   },
   { timestamps: true }
 );

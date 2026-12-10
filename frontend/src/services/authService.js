@@ -17,6 +17,38 @@ async function post(path, body) {
   return data;
 }
 
+async function authed(path, method = "GET", body) {
+  let res;
+  try {
+    res = await fetch(`${BASE}${path}`, {
+      method,
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${localStorage.getItem("dp_token") ?? ""}` },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new Error("Can't reach the server. Please try again.");
+  }
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data) {
+    const err = new Error(data?.message || "Something went wrong. Please try again.");
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
+export const isLoggedIn = () => Boolean(localStorage.getItem("dp_token"));
+export const getMe = () => authed("/api/auth/me");
+export const updateMe = async (changes) => {
+  const data = await authed("/api/auth/me", "PUT", changes);
+  localStorage.setItem("dp_name", data.user.name);
+  return data;
+};
+export const changePassword = (currentPassword, newPassword) => authed("/api/auth/password", "POST", { currentPassword, newPassword });
+export function logout() {
+  ["dp_token", "dp_name", "dp_gender", "dp_client_id", "dp_workout_session"].forEach((k) => localStorage.removeItem(k));
+}
+
 /** Keeps the session and points the dashboard at this account's data. */
 function startSession({ token, user }) {
   localStorage.setItem("dp_token", token);

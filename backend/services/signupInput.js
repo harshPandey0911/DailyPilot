@@ -48,3 +48,18 @@ export function parseSignup(body = {}) {
     clientId: /^[A-Za-z0-9-]{8,64}$/.test(clientId) ? clientId : undefined,
   };
 }
+
+/** Fields a user may change on their own profile. Username, mobile and gender stay fixed. */
+export function parseProfileUpdate(body = {}) {
+  const name = str(body.name);
+  if (name.length < 2 || name.length > 80) throw new ValidationError("Enter your full name.");
+  const email = str(body.email).toLowerCase();
+  if (email && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) throw new ValidationError("Enter a valid email address.");
+  return {
+    name,
+    email,
+    age: range(body.age, "Age", 5, 120),
+    weightKg: range(body.weightKg, "Weight", 20, 300),
+    heightCm: range(body.heightCm, "Height", 50, 250),
+  };
+}

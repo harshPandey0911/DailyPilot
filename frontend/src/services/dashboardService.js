@@ -42,8 +42,13 @@ const log = (action, body) => request(`/api/dashboard/${action}`, { method: "POS
 export const addWalk = (steps, minutes) => log("walk", { steps, minutes, hour: new Date().getHours() });
 export const addWater = () => log("water");
 export const setMeal = (mealId, consumed) => log("meal", { mealId, consumed });
+export const addFood = (food) => log("food", food);
+export const removeFood = (id) => log("food/remove", { id });
+export const getFoodStatus = () => request("/api/food/status");
+export const scanFood = (image) => request("/api/food/scan", { method: "POST", headers: asUser(), body: { image } });
+export const addActivity = (activity) => log("activity", activity);
 export const setSleep = (minutes) => log("sleep", { minutes });
-export const setWorkout = (done) => log("workout", { done });
+export const setWorkout = (done, minutes) => log("workout", { done, minutes });
 
 export const adminToken = () => sessionStorage.getItem(TOKEN_KEY);
 export const adminLogout = () => sessionStorage.removeItem(TOKEN_KEY);
