@@ -38,6 +38,11 @@ function barPath(width, cx) {
   ].join("");
 }
 
+/** The bar with no cut-out: used on pages that are not one of the tabs (e.g. Notifications). */
+function flatPath(width) {
+  return barPath(width, -1000);
+}
+
 /**
  * Floating bottom navigation. When the tab changes, the green circle jumps to it
  * along an inverted-U Bezier arc and squashes on landing; the cut-out glides below.
@@ -53,7 +58,12 @@ export default function BottomNavbar({ items, active, onChange }) {
   const placed = useRef(false);
   const reduceMotion = useReducedMotion();
   const [width, setWidth] = useState(0);
-  const index = Math.max(0, items.findIndex((i) => i.label === active));
+  const found = items.findIndex((i) => i.label === active);
+  const hasActive = found >= 0; // false on pages that are not a tab: then there is no circle and no cut-out
+  const index = Math.max(0, found);
+  const hasActiveRef = useRef(hasActive);
+  hasActiveRef.current = hasActive;
+  const outline = (w, cx) => (hasActiveRef.current ? barPath(w, cx) : flatPath(w));
 
   useLayoutEffect(() => {
     const el = navRef.current;
@@ -67,10 +77,10 @@ export default function BottomNavbar({ items, active, onChange }) {
   // the cut-out is redrawn under the circle on every frame
   useEffect(() => {
     if (!width) return undefined;
-    const draw = (cx) => pathRef.current.setAttribute("d", barPath(width, cx));
+    const draw = (cx) => pathRef.current.setAttribute("d", outline(width, cx));
     draw(x.get());
     return x.on("change", draw);
-  }, [width, x]);
+  }, [width, x, hasActive]);
 
   const widthRef = useRef(0);
   useEffect(() => {
@@ -86,7 +96,7 @@ export default function BottomNavbar({ items, active, onChange }) {
       y.set(0);
       scaleX.set(1);
       scaleY.set(1);
-      pathRef.current.setAttribute("d", barPath(width, target));
+      pathRef.current.setAttribute("d", outline(width, target));
       return undefined;
     }
 
@@ -127,7 +137,7 @@ export default function BottomNavbar({ items, active, onChange }) {
     <nav ref={navRef} className="bnav" aria-label="Bottom">
       <svg className="bnav__shape" width={width} height={LIFT + HEIGHT} aria-hidden="true"><path ref={pathRef} /></svg>
       <motion.span className="bnav__mover" style={{ x, y }} aria-hidden="true">
-        <motion.span className="bnav__bubble" style={{ scaleX, scaleY, originY: 1 }} />
+        <motion.span className="bnav__bubble" style={{ scaleX, scaleY, originY: 1, opacity: hasActive ? 1 : 0 }} />
       </motion.span>
       <div className="bnav__items">
         {items.map(({ label, Icon }) => (
